@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -16,6 +21,7 @@ import com.ucanscan.app.ui.components.AppTopBar
 import com.ucanscan.app.ui.components.ProductCard
 import com.ucanscan.app.viewmodel.InventoryViewModel
 import com.ucanscan.app.viewmodel.StockRoomViewModel
+import com.ucanscan.app.viewmodel.InventarioApiViewModel
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
@@ -30,7 +36,8 @@ import com.ucanscan.app.ui.theme.UCanScanTheme
 fun InventoryScreen(
     onBack: () -> Unit,
     viewModel: InventoryViewModel = viewModel(),
-    stockRoomViewModel: StockRoomViewModel = viewModel()
+    stockRoomViewModel: StockRoomViewModel = viewModel(),
+    inventarioApiViewModel: InventarioApiViewModel = viewModel()
 ) {
     val stocksRoom by stockRoomViewModel.stocks.collectAsState(initial = emptyList())
     val productos = viewModel.productosFiltrados(stocksRoom)
@@ -43,6 +50,38 @@ fun InventoryScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // PRIMERA INTEGRACION: productos reales obtenidos del backend Spring Boot.
+            // Por ahora el stock de abajo sigue en Room, separado de estos datos remotos.
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Productos desde PostgreSQL", style = MaterialTheme.typography.titleMedium)
+                        TextButton(onClick = inventarioApiViewModel::cargarProductos) {
+                            Text("Actualizar")
+                        }
+                    }
+                    when {
+                        inventarioApiViewModel.cargando -> CircularProgressIndicator()
+                        inventarioApiViewModel.error != null ->
+                            Text(inventarioApiViewModel.error.orEmpty(), color = MaterialTheme.colorScheme.error)
+                        inventarioApiViewModel.productos.isEmpty() ->
+                            Text("La API aun no tiene productos.")
+                        else -> {
+                            inventarioApiViewModel.productos.take(5).forEach { producto ->
+                                Text("${producto.nombre} (${producto.codigoBarras})")
+                            }
+                            if (inventarioApiViewModel.productos.size > 5) {
+                                Text("Mostrando los primeros cinco productos.")
+                            }
+                        }
+                    }
+                }
+            }
+            Text("Inventario local (Room)", style = MaterialTheme.typography.titleMedium)
+
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 viewModel.sucursales.forEach { sucursal ->
                     FilterChip(
