@@ -13,7 +13,7 @@ android {
     defaultConfig {
         applicationId = "com.ucanscan.app"
         minSdk = 26
-        targetSdk = 37
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 
@@ -21,7 +21,13 @@ android {
     }
 
     buildTypes {
+        // En el emulador, 10.0.2.2 representa el PC donde corre Spring Boot.
+        debug {
+            buildConfigField("String", "INVENTARIO_BASE_URL", "\"http://10.0.2.2:8082/\"")
+        }
         release {
+            // ANTES de generar el APK final: reemplazar esta URL con la de Render HTTPS.
+            buildConfigField("String", "INVENTARIO_BASE_URL", "\"https://example.invalid/\"")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -34,6 +40,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -61,4 +68,6 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.compose.icon.extended)
     implementation(libs.google.code.scanner)
+    implementation(libs.retrofit.core)
+    implementation(libs.retrofit.converter.gson)
 }
