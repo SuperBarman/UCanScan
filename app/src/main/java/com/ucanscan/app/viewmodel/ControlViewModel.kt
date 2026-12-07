@@ -5,9 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import com.ucanscan.app.data.DatosEjemplo
-import com.ucanscan.app.data.local.StockEntity
+import com.ucanscan.app.data.remote.ProductoDto
+import com.ucanscan.app.data.remote.StockDto
 
-// Informacion que mostraremos en cada alerta.
+// Una alerta representa el stock de un producto EN UNA sucursal.
 data class AlertaStock(
     val producto: String,
     val sucursal: String,
@@ -16,9 +17,6 @@ data class AlertaStock(
 )
 
 class ControlViewModel : ViewModel() {
-
-    val sucursales = DatosEjemplo.sucursales
-
     var sucursalSeleccionada by mutableStateOf("TODAS")
         private set
 
@@ -26,29 +24,27 @@ class ControlViewModel : ViewModel() {
         sucursalSeleccionada = id
     }
 
-    // Obtiene los productos con stock bajo o agotado.
-    fun obtenerAlertas(stocksRoom: List<StockEntity>): List<AlertaStock> = stocksRoom
-            .filter { stock ->
-                val bajoMinimo = stock.cantidad <= stock.stockMinimo
+    fun nombreSucursal(id: String): String = DatosEjemplo.sucursales
+        .firstOrNull { it.id == id }?.nombre ?: "Sucursal $id"
 
-                val sucursalCorrecta =
-                    sucursalSeleccionada == "TODAS" ||
-                    stock.sucursalId == sucursalSeleccionada
+    // Usa las existencias y los productos recibidos del servidor.
+    fun obtenerAlertas(
+        stocks: List<StockDto>,
+        productos: List<ProductoDto>
+    ): List<AlertaStock> = stocks
+        .filter { stock ->
+            stock.cantidad <= stock.stockMinimo &&
+                (sucursalSeleccionada == "TODAS" || stock.sucursalId == sucursalSeleccionada)
+        }
+        .map { stock ->
+            val nombreProducto = productos.firstOrNull { it.id == stock.productoId }?.nombre
+                ?: "Producto ${stock.productoId}"
 
-                bajoMinimo && sucursalCorrecta
-            }
-            .map { stock ->
-                val producto = DatosEjemplo.productos
-                    .firstOrNull { it.id == stock.productoId }
-
-                val sucursal = DatosEjemplo.sucursales
-                    .firstOrNull { it.id == stock.sucursalId }
-
-                AlertaStock(
-                    producto = producto?.nombre ?: "Producto desconocido",
-                    sucursal = sucursal?.nombre ?: "Sucursal desconocida",
-                    cantidad = stock.cantidad,
-                    stockMinimo = stock.stockMinimo
-                )
-            }
+            AlertaStock(
+                producto = nombreProducto,
+                sucursal = nombreSucursal(stock.sucursalId),
+                cantidad = stock.cantidad,
+                stockMinimo = stock.stockMinimo
+            )
+        }
 }

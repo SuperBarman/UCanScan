@@ -23,14 +23,14 @@ android {
     buildTypes {
         // En el emulador, 10.0.2.2 representa el PC donde corre Spring Boot.
         debug {
-            buildConfigField("String", "INVENTARIO_BASE_URL", "\"http://10.0.2.2:8082/\"")
+            enableUnitTestCoverage = true
+            buildConfigField("String", "INVENTARIO_BASE_URL", "\"https://ucanscan-backend.onrender.com/\"")
         }
         release {
             // ANTES de generar el APK final: reemplazar esta URL con la de Render HTTPS.
-            buildConfigField("String", "INVENTARIO_BASE_URL", "\"https://example.invalid/\"")
+            buildConfigField("String", "INVENTARIO_BASE_URL", "\"https://ucanscan-backend.onrender.com/\"")
             optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                enable = false
             }
         }
     }

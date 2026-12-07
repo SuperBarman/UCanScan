@@ -1,9 +1,14 @@
 package com.ucanscan.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -12,37 +17,28 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ucanscan.app.data.DatosEjemplo
 import com.ucanscan.app.model.TipoMovimiento
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import com.ucanscan.app.ui.components.AppTopBar
 import com.ucanscan.app.ui.components.EvidenciaConteoPanel
 import com.ucanscan.app.viewmodel.MovementsViewModel
-import com.ucanscan.app.viewmodel.MovimientosRoomViewModel
-import com.ucanscan.app.viewmodel.StockRoomViewModel
-import kotlinx.coroutines.launch
+import com.ucanscan.app.viewmodel.MovimientosApiViewModel
 
 @Composable
 fun MovementsScreen(
     onBack: () -> Unit,
     movementsViewModel: MovementsViewModel = viewModel(),
-    stockRoomViewModel: StockRoomViewModel = viewModel(),
-    movimientosRoomViewModel: MovimientosRoomViewModel = viewModel()
+    apiViewModel: MovimientosApiViewModel = viewModel()
 ) {
-    val stocks by stockRoomViewModel.stocks.collectAsState(initial = emptyList())
-    val movimientos by movimientosRoomViewModel.movimientos.collectAsState(initial = emptyList())
-    val scope = rememberCoroutineScope()
-    val tipo = remember { mutableStateOf(TipoMovimiento.ENTRADA) }
-    val producto = remember { mutableStateOf(DatosEjemplo.productos.first()) }
-    val sucursal = remember { mutableStateOf(DatosEjemplo.sucursales.first()) }
+    var tipo by remember { mutableStateOf(TipoMovimiento.ENTRADA) }
+    var productoId by remember { mutableStateOf("P1") }
+    var sucursalId by remember { mutableStateOf("S1") }
     var confirmar by remember { mutableStateOf(false) }
-    var guardando by remember { mutableStateOf(false) }
-    var mensaje by remember { mutableStateOf("") }
 
-    val stockActual = stocks.firstOrNull {
-        it.productoId == producto.value.id && it.sucursalId == sucursal.value.id
+    // Los productos y las cantidades vienen de Neon, no de Room.
+    val producto = apiViewModel.productos.firstOrNull { it.id == productoId }
+        ?: apiViewModel.productos.firstOrNull()
+    val sucursal = DatosEjemplo.sucursales.firstOrNull { it.id == sucursalId }
+    val stockActual = apiViewModel.stocks.firstOrNull {
+        it.productoId == producto?.id && it.sucursalId == sucursalId
     }
 
     Scaffold(topBar = { AppTopBar(title = "Movimientos", onBack = onBack) }) { padding ->
@@ -51,38 +47,62 @@ fun MovementsScreen(
                 .verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Registrar movimiento", style = MaterialTheme.typography.headlineSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Registrar en la nube", style = MaterialTheme.typography.titleMedium)
+                TextButton(onClick = apiViewModel::actualizar, enabled = !apiViewModel.cargando && !apiViewModel.guardando) {
+                    Text("Actualizar")
+                }
+            }
+
+            if (apiViewModel.cargando) CircularProgressIndicator()
+            if (apiViewModel.guardando) Text("Guardando movimiento en Neon...")
+            if (apiViewModel.error.isNotBlank()) {
+                Text(apiViewModel.error, color = MaterialTheme.colorScheme.error)
+            }
+            if (apiViewModel.mensaje.isNotBlank()) {
+                Text(apiViewModel.mensaje, color = MaterialTheme.colorScheme.primary)
+            }
+
             Text("1. Tipo de movimiento", style = MaterialTheme.typography.titleMedium)
             TipoMovimiento.entries.forEach { opcion ->
                 FilterChip(
-                    selected = tipo.value == opcion,
-                    onClick = { tipo.value = opcion; mensaje = "" },
-                    label = { Text(opcion.name) }, modifier = Modifier.fillMaxWidth()
+                    selected = tipo == opcion,
+                    onClick = { tipo = opcion },
+                    label = { Text(opcion.name) },
+                    modifier = Modifier.fillMaxWidth()
                 )
+            }
+            if (tipo == TipoMovimiento.CONTEO) {
+                Text("CONTEO: la cantidad escrita reemplaza el stock actual.")
             }
 
             Text("2. Producto", style = MaterialTheme.typography.titleMedium)
-            DatosEjemplo.productos.forEach { opcion ->
+            apiViewModel.productos.forEach { opcion ->
                 FilterChip(
-                    selected = producto.value.id == opcion.id,
-                    onClick = { producto.value = opcion; mensaje = "" },
-                    label = { Text(opcion.nombre) }, modifier = Modifier.fillMaxWidth()
+                    selected = producto?.id == opcion.id,
+                    onClick = { productoId = opcion.id },
+                    label = { Text(opcion.nombre) },
+                    modifier = Modifier.fillMaxWidth()
                 )
+            }
+            if (apiViewModel.productos.isEmpty() && !apiViewModel.cargando) {
+                Text("No hay productos cargados. Pulsa Actualizar.")
             }
 
             Text("3. Sucursal", style = MaterialTheme.typography.titleMedium)
             DatosEjemplo.sucursales.forEach { opcion ->
                 FilterChip(
-                    selected = sucursal.value.id == opcion.id,
-                    onClick = { sucursal.value = opcion; mensaje = "" },
-                    label = { Text(opcion.nombre) }, modifier = Modifier.fillMaxWidth()
+                    selected = sucursalId == opcion.id,
+                    onClick = { sucursalId = opcion.id },
+                    label = { Text(opcion.nombre) },
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Stock disponible en Room", style = MaterialTheme.typography.titleMedium)
-                    Text(stockActual?.cantidad?.toString() ?: "Cargando / sin registro")
+                    Text("Stock actual en Neon", style = MaterialTheme.typography.titleMedium)
+                    Text(stockActual?.cantidad?.toString() ?: "Sin stock cargado")
                 }
             }
 
@@ -90,19 +110,18 @@ fun MovementsScreen(
             OutlinedTextField(
                 value = movementsViewModel.cantidad,
                 onValueChange = movementsViewModel::cambiarCantidad,
-                label = { Text(if (tipo.value == TipoMovimiento.CONTEO) "Cantidad contada" else "Unidades") },
+                label = { Text(if (tipo == TipoMovimiento.CONTEO) "Cantidad contada" else "Unidades") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true, modifier = Modifier.fillMaxWidth()
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
             )
             if (movementsViewModel.mensajeError.isNotBlank()) {
                 Text(movementsViewModel.mensajeError, color = MaterialTheme.colorScheme.error)
             }
-            if (mensaje.isNotBlank()) Text(mensaje)
 
-            // Segunda funcion nativa: galeria / Photo Picker.
-            // Animacion visible cuando se selecciona CONTEO.
+            // Conservamos la animacion y el Photo Picker que ya tiene la app.
             AnimatedVisibility(
-                visible = tipo.value == TipoMovimiento.CONTEO,
+                visible = tipo == TipoMovimiento.CONTEO,
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically()
             ) {
@@ -110,24 +129,35 @@ fun MovementsScreen(
             }
 
             Button(
-                enabled = stockActual != null && !guardando,
+                enabled = stockActual != null && producto != null &&
+                    !apiViewModel.cargando && !apiViewModel.guardando,
                 onClick = {
-                    if (movementsViewModel.validarCantidad(tipo.value, stockActual?.cantidad ?: 0)) {
+                    if (movementsViewModel.validarCantidad(tipo, stockActual?.cantidad ?: 0)) {
                         confirmar = true
                     }
-                }, modifier = Modifier.fillMaxWidth()
-            ) { Text("Validar movimiento") }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Validar movimiento")
+            }
 
-            Text("Historial de Movimientos", style = MaterialTheme.typography.titleLarge)
-            if (movimientos.isEmpty()) {
-                Text("Aun no hay movimientos registrados.")
+            Text("Historial en Neon", style = MaterialTheme.typography.titleLarge)
+            if (apiViewModel.movimientos.isEmpty()) {
+                Text("No hay movimientos cargados.")
             } else {
-                movimientos.take(10).forEach { mov ->
+                apiViewModel.movimientos.take(10).forEach { movimiento ->
+                    val nombre = apiViewModel.productos.firstOrNull {
+                        it.id == movimiento.productoId
+                    }?.nombre ?: movimiento.productoId
+                    val sucursalNombre = DatosEjemplo.sucursales.firstOrNull {
+                        it.id == movimiento.sucursalId
+                    }?.nombre ?: movimiento.sucursalId
+
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            Text("${mov.tipo}: ${mov.cantidad} unidades")
-                            Text("${DatosEjemplo.productos.firstOrNull { it.id == mov.productoId }?.nombre ?: mov.productoId} - ${DatosEjemplo.sucursales.firstOrNull { it.id == mov.sucursalId }?.nombre ?: mov.sucursalId}")
-                            Text("Stock anterior: ${mov.stockAnterior} / nuevo: ${mov.stockNuevo}")
+                            Text("${movimiento.tipo}: ${movimiento.cantidad} unidades")
+                            Text("$nombre - $sucursalNombre")
+                            Text("Stock: ${movimiento.stockAnterior} a ${movimiento.stockNuevo}")
                         }
                     }
                 }
@@ -136,41 +166,29 @@ fun MovementsScreen(
 
         if (confirmar) {
             AlertDialog(
-                onDismissRequest = { if (!guardando) confirmar = false },
+                onDismissRequest = { if (!apiViewModel.guardando) confirmar = false },
                 title = { Text("Confirmar movimiento") },
                 text = {
-                    Text("${tipo.value} - ${producto.value.nombre} - ${sucursal.value.nombre}\nCantidad: ${movementsViewModel.cantidad}\nSe guardara en Room.")
+                    Text("${tipo.name} - ${producto?.nombre ?: "Producto"} - ${sucursal?.nombre ?: sucursalId}\n" +
+                        "Cantidad: ${movementsViewModel.cantidad}\nSe guardara en Neon.")
                 },
                 confirmButton = {
-                    TextButton(enabled = !guardando, onClick = {
-                        val numero = movementsViewModel.cantidad.toIntOrNull()
-                        if (numero == null) {
+                    TextButton(
+                        enabled = !apiViewModel.guardando,
+                        onClick = {
+                            val numero = movementsViewModel.cantidad.toIntOrNull()
+                            val id = producto?.id
                             confirmar = false
-                            mensaje = "Cantidad no valida."
-                        } else {
-                            guardando = true
-                            scope.launch {
-                                try {
-                                    movimientosRoomViewModel.registrar(
-                                        tipo.value, producto.value.id, sucursal.value.id, numero
-                                    )
+                            if (numero != null && id != null) {
+                                apiViewModel.registrarMovimiento(tipo, id, sucursalId, numero) {
                                     movementsViewModel.cambiarCantidad("")
-                                    mensaje = "Movimiento guardado y stock actualizado en Room."
-                                    confirmar = false
-                                } catch (e: Exception) {
-                                    mensaje = e.message ?: "No se pudo registrar el movimiento."
-                                    confirmar = false
-                                } finally {
-                                    guardando = false
                                 }
                             }
                         }
-                    }) { Text(if (guardando) "Guardando..." else "Confirmar") }
+                    ) { Text("Confirmar") }
                 },
                 dismissButton = {
-                    TextButton(enabled = !guardando, onClick = { confirmar = false }) {
-                        Text("Cancelar")
-                    }
+                    TextButton(onClick = { confirmar = false }) { Text("Cancelar") }
                 }
             )
         }

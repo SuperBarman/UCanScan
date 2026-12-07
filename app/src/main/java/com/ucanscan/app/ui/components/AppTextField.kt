@@ -13,7 +13,8 @@ fun AppTextField(
     onValueChange: (String) -> Unit,
     label: String,
     modifier: Modifier = Modifier,
-    isPassword: Boolean = false
+    isPassword: Boolean = false,
+    error: String = ""
 ) {
     OutlinedTextField(
         value = value,
@@ -21,6 +22,10 @@ fun AppTextField(
         label = { androidx.compose.material3.Text(label) },
         modifier = modifier.fillMaxWidth(),
         singleLine = true,
+        isError = error.isNotEmpty(),
+        supportingText = if (error.isNotEmpty()) {
+            { androidx.compose.material3.Text(error) }
+        } else null,
         visualTransformation = if (isPassword) {
             PasswordVisualTransformation()
         } else {

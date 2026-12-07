@@ -1,9 +1,6 @@
 package com.ucanscan.app.ui.screens
 
 import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.layout.ContentScale
-import com.ucanscan.app.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -11,20 +8,23 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.ucanscan.app.ui.components.AppButton
+import com.ucanscan.app.R
+import com.ucanscan.app.model.RolUsuario
 import com.ucanscan.app.ui.components.AppTextField
 import com.ucanscan.app.viewmodel.LoginViewModel
-import androidx.compose.ui.graphics.Color
 
 @Composable
 fun LoginScreen(
-    onEnter: () -> Unit,
+    onEnter: (RolUsuario) -> Unit,
+    onRecovery: () -> Unit,
     loginViewModel: LoginViewModel = viewModel()
 ) {
-    Scaffold (containerColor = Color.White) { padding ->
-
+    Scaffold(containerColor = Color.White) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -34,7 +34,6 @@ fun LoginScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-
             Image(
                 painter = painterResource(R.drawable.ucanscan_logo),
                 contentDescription = "UCanScan",
@@ -43,21 +42,16 @@ fun LoginScreen(
             )
 
             Spacer(Modifier.height(8.dp))
-
             Text("Escanea, registra y controla.")
-
             Spacer(Modifier.height(32.dp))
 
-            // Campo de usuario
             AppTextField(
                 value = loginViewModel.usuario,
                 onValueChange = loginViewModel::cambiarUsuario,
-                label = "Usuario"
+                label = "Correo electrónico"
             )
 
             Spacer(Modifier.height(16.dp))
-
-            // Campo de contraseña
             AppTextField(
                 value = loginViewModel.contrasena,
                 onValueChange = loginViewModel::cambiarContrasena,
@@ -66,33 +60,36 @@ fun LoginScreen(
             )
 
             Spacer(Modifier.height(16.dp))
-
-            // Mostrar un error cuando exista
             if (loginViewModel.mensajeError.isNotEmpty()) {
                 Text(
                     text = loginViewModel.mensajeError,
                     color = MaterialTheme.colorScheme.error
                 )
-
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(12.dp))
             }
 
-            // Ingresar si el formulario es valido
-            AppButton(
-                text = "Ingresar",
-                onClick = {
-                    if (loginViewModel.validarIngreso()) {
-                        onEnter()
-                    }
-                }
-            )
+            if (loginViewModel.cargando) {
+                CircularProgressIndicator()
+                Text("Conectando con el servidor...")
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = { loginViewModel.ingresar(onEnter) },
+                enabled = !loginViewModel.cargando,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.secondary,
+                    contentColor = MaterialTheme.colorScheme.onSecondary
+                )
+            ) {
+                Text("Ingresar")
+            }
 
             Spacer(Modifier.height(16.dp))
-
-            Text(
-                text = "Modo demostración.",
-                style = MaterialTheme.typography.bodySmall
-            )
+            TextButton(onClick = onRecovery) {
+                Text("Olvidé mi contraseña")
+            }
         }
     }
 }

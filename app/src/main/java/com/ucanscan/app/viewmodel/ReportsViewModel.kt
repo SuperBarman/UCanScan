@@ -2,9 +2,10 @@ package com.ucanscan.app.viewmodel
 
 import androidx.lifecycle.ViewModel
 import com.ucanscan.app.data.DatosEjemplo
-import com.ucanscan.app.data.local.StockEntity
+import com.ucanscan.app.data.remote.ProductoDto
+import com.ucanscan.app.data.remote.StockDto
 
-// Resumen de todas las tiendas.
+// Datos que mostramos en el resumen de TODAS las sucursales.
 data class ResumenGeneral(
     val productos: Int,
     val sucursales: Int,
@@ -13,7 +14,7 @@ data class ResumenGeneral(
     val sinStock: Int
 )
 
-// Resumen de una tienda.
+// Datos de una sucursal.
 data class ResumenSucursal(
     val nombre: String,
     val unidades: Int,
@@ -23,42 +24,32 @@ data class ResumenSucursal(
 
 class ReportsViewModel : ViewModel() {
 
-    // Calcula el resumen de toda la empresa.
-    fun obtenerResumenGeneral(stocksRoom: List<StockEntity>): ResumenGeneral {
-        val stocks = stocksRoom
+    // Las cantidades se calculan con los datos recibidos de Neon, NO de Room.
+    fun obtenerResumenGeneral(
+        productos: List<ProductoDto>,
+        stocks: List<StockDto>
+    ): ResumenGeneral = ResumenGeneral(
+        productos = productos.map { it.id }.distinct().size,
+        sucursales = stocks.map { it.sucursalId }.distinct().size,
+        unidades = stocks.sumOf { it.cantidad },
+        alertas = stocks.count { it.cantidad <= it.stockMinimo },
+        sinStock = stocks.count { it.cantidad == 0 }
+    )
 
-        return ResumenGeneral(
-            productos = DatosEjemplo.productos.size,
-            sucursales = DatosEjemplo.sucursales.size,
-            unidades = stocks.sumOf { it.cantidad },
-            alertas = stocks.count {
-                it.cantidad <= it.stockMinimo
-            },
-            sinStock = stocks.count {
-                it.cantidad == 0
+    fun obtenerResumenSucursales(stocks: List<StockDto>): List<ResumenSucursal> {
+        // Solo aparecen sucursales que realmente tienen registros de stock.
+        return stocks.groupBy { it.sucursalId }
+            .toSortedMap()
+            .map { (id, existencias) ->
+                val nombre = DatosEjemplo.sucursales
+                    .firstOrNull { it.id == id }?.nombre ?: "Sucursal $id"
+
+                ResumenSucursal(
+                    nombre = nombre,
+                    unidades = existencias.sumOf { it.cantidad },
+                    alertas = existencias.count { it.cantidad <= it.stockMinimo },
+                    sinStock = existencias.count { it.cantidad == 0 }
+                )
             }
-        )
-    }
-
-    // Calcula los resultados de cada sucursal.
-    fun obtenerResumenSucursales(stocksRoom: List<StockEntity>): List<ResumenSucursal> {
-
-        return DatosEjemplo.sucursales.map { sucursal ->
-
-            val stocks = stocksRoom.filter {
-                it.sucursalId == sucursal.id
-            }
-
-            ResumenSucursal(
-                nombre = sucursal.nombre,
-                unidades = stocks.sumOf { it.cantidad },
-                alertas = stocks.count {
-                    it.cantidad <= it.stockMinimo
-                },
-                sinStock = stocks.count {
-                    it.cantidad == 0
-                }
-            )
-        }
     }
 }

@@ -5,7 +5,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.ucanscan.app.model.RolUsuario
@@ -17,16 +16,10 @@ import com.ucanscan.app.ui.components.AppTopBar
 @Composable
 fun HomeScreen(
     rolSeleccionado: RolUsuario,
-    onRoleChange: (RolUsuario) -> Unit,
     onOpenSection: (String) -> Unit,
+    onOpenProfile: () -> Unit,
     onLogout: () -> Unit
 ) {
-    val roles = listOf(
-        "Operador" to RolUsuario.OPERADOR,
-        "Encargado de bodega" to RolUsuario.ENCARGADO_BODEGA,
-        "Gerente" to RolUsuario.GERENTE
-    )
-
     val secciones = listOf(
         "Inventario" to Routes.INVENTORY,
         "Escaner" to Routes.SCANNER,
@@ -35,10 +28,7 @@ fun HomeScreen(
         "Reportes" to Routes.REPORTS
     )
 
-    Scaffold(
-        topBar = { AppTopBar(title = "UCanScan") }
-    ) { padding ->
-
+    Scaffold(topBar = { AppTopBar(title = "UCanScan") }) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -47,56 +37,38 @@ fun HomeScreen(
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                "Menu principal",
-                style = MaterialTheme.typography.headlineMedium
-            )
-
+            Text("Menu principal", style = MaterialTheme.typography.headlineMedium)
             Text("Escanea, registra y controla.")
-
             Spacer(Modifier.height(12.dp))
 
-            Text(
-                "Seleccionar rol (demostracion)",
-                style = MaterialTheme.typography.titleMedium
-            )
+            // No dejamos cambiar el rol desde la app: viene de Neon.
+            Text("Rol de tu cuenta: ${rolSeleccionado.name}")
 
-            roles.forEach { (nombre, rol) ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RadioButton(
-                        selected = rolSeleccionado == rol,
-                        onClick = { onRoleChange(rol) }
-                    )
-
-                    Text(nombre)
-                }
+            Spacer(Modifier.height(12.dp))
+            AppButton(text = "Mi perfil", onClick = onOpenProfile)
+            if (rolSeleccionado == RolUsuario.ADMINISTRADOR) {
+                AppButton(text = "Administrar usuarios", onClick = {
+                    onOpenSection(Routes.USERS_ADMIN)
+                })
+                AppButton(text = "Ver precio del Bitcoin", onClick = {
+                    onOpenSection(Routes.BITCOIN)
+                })
             }
-
             Spacer(Modifier.height(12.dp))
-
-            Text(
-                "Secciones disponibles",
-                style = MaterialTheme.typography.titleMedium
-            )
+            Text("Secciones disponibles", style = MaterialTheme.typography.titleMedium)
 
             secciones.forEach { (nombre, ruta) ->
                 if (puedeAcceder(rolSeleccionado, ruta)) {
-                    AppButton(
-                        text = nombre,
-                        onClick = { onOpenSection(ruta) }
-                    )
+                    AppButton(text = nombre, onClick = { onOpenSection(ruta) })
                 }
             }
 
             Spacer(Modifier.height(16.dp))
-
             OutlinedButton(
                 onClick = onLogout,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Volver al ingreso")
+                Text("Cerrar sesión")
             }
         }
     }
