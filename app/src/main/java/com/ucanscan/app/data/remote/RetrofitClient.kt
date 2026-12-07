@@ -21,4 +21,15 @@ object RetrofitClient {
             .build()
             .create(InventarioApi::class.java)
     }
+
+
+    // El segundo microservicio esta publicado por separado en Render.
+    val usuarios: UsuariosApi by lazy {
+        Retrofit.Builder()
+            .baseUrl("https://ucanscan-usuarios.onrender.com/")
+            .client(clienteHttp)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(UsuariosApi::class.java)
+    }
 }
