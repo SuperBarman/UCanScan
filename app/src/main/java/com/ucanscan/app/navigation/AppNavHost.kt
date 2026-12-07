@@ -18,10 +18,12 @@ import com.ucanscan.app.ui.screens.MovementsScreen
 import com.ucanscan.app.ui.screens.RegistroScreen
 import com.ucanscan.app.ui.screens.RecuperacionScreen
 import com.ucanscan.app.ui.screens.PerfilScreen
+import com.ucanscan.app.ui.screens.BitcoinScreen
 
 object Routes {
     const val LOGIN = "login"
     const val USERS_ADMIN = "users_admin"
+    const val BITCOIN = "bitcoin"
     const val RECOVERY = "recovery"
     const val PROFILE = "profile"
     const val HOME = "home"
@@ -71,6 +73,19 @@ fun AppNavHost() {
             } else {
                 SectionScreen(
                     title = "Administrar usuarios",
+                    permitido = false,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+        }
+
+        composable(Routes.BITCOIN) {
+            // Esta pantalla solo forma parte del menu del administrador.
+            if (rolActual == RolUsuario.ADMINISTRADOR && loginViewModel.tokenActual() != null) {
+                BitcoinScreen(onBack = { navController.popBackStack() })
+            } else {
+                SectionScreen(
+                    title = "Precio del Bitcoin",
                     permitido = false,
                     onBack = { navController.popBackStack() }
                 )

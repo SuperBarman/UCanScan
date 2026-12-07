@@ -50,6 +50,9 @@ fun HomeScreen(
                 AppButton(text = "Administrar usuarios", onClick = {
                     onOpenSection(Routes.USERS_ADMIN)
                 })
+                AppButton(text = "Ver precio del Bitcoin", onClick = {
+                    onOpenSection(Routes.BITCOIN)
+                })
             }
             Spacer(Modifier.height(12.dp))
             Text("Secciones disponibles", style = MaterialTheme.typography.titleMedium)
