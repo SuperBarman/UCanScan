@@ -23,6 +23,7 @@ android {
     buildTypes {
         // En el emulador, 10.0.2.2 representa el PC donde corre Spring Boot.
         debug {
+            enableUnitTestCoverage = true
             buildConfigField("String", "INVENTARIO_BASE_URL", "\"https://ucanscan-backend.onrender.com/\"")
         }
         release {
