@@ -30,8 +30,7 @@ android {
             // ANTES de generar el APK final: reemplazar esta URL con la de Render HTTPS.
             buildConfigField("String", "INVENTARIO_BASE_URL", "\"https://ucanscan-backend.onrender.com/\"")
             optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                enable = false
             }
         }
     }
